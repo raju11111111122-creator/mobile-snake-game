@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101812">
+  <title>স্নেক গেম</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, "Noto Sans Bengali", sans-serif;
+      background: #101812;
+      color: #f2f7f0;
+      font-synthesis: none;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px 14px;
+      background:
+        radial-gradient(ellipse at top, #203323 0, transparent 55%),
+        #101812;
+    }
+
+    main {
+      width: min(100%, 440px);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      color: #a7f078;
+      font-size: clamp(1.7rem, 8vw, 2.4rem);
+    }
+
+    .hint {
+      margin: 0 0 18px;
+      color: #bbcab9;
+      font-size: 0.95rem;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0 auto 10px;
+      padding: 0 2px;
+      color: #e5eee2;
+      font-weight: 700;
+    }
+
+    .score {
+      color: #a7f078;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .board-wrap {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      border: 2px solid #456044;
+      border-radius: 14px;
+      background: #17241a;
+      box-shadow: 0 16px 48px #0006;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 12px;
+      padding: 24px;
+      background: #101812d9;
+    }
+
+    .overlay[hidden] {
+      display: none;
+    }
+
+    .overlay p {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    button {
+      min-height: 46px;
+      border: 1px solid #52724b;
+      border-radius: 12px;
+      background: #253b28;
+      color: #f2f7f0;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:hover {
+      background: #304c33;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #a7f078;
+      outline-offset: 3px;
+    }
+
+    #start-button {
+      padding: 0 24px;
+      border-color: #a7f078;
+      background: #a7f078;
+      color: #142015;
+    }
+
+    #start-button:hover {
+      background: #baf894;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .actions button {
+      width: 100%;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(2, 52px);
+      justify-content: center;
+      gap: 7px;
+      margin: 16px auto 0;
+    }
+
+    .controls button {
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+
+    .controls [data-direction="up"] {
+      grid-area: 1 / 2;
+    }
+
+    .controls [data-direction="left"] {
+      grid-area: 2 / 1;
+    }
+
+    .controls [data-direction="down"] {
+      grid-area: 2 / 2;
+    }
+
+    .controls [data-direction="right"] {
+      grid-area: 2 / 3;
+    }
+
+    .keyboard-hint {
+      margin: 13px 0 0;
+      color: #9dad9a;
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 360px) {
+      .controls {
+        grid-template-columns: repeat(3, 54px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>স্নেক গেম</h1>
+    <p class="hint">খাবার খাও, সাপকে বড় করো!</p>
+
+    <div class="score-row" aria-live="polite">
+      <span>স্কোর: <span class="score" id="score">০</span></span>
+      <span id="status">শুরু করতে প্রস্তুত</span>
+    </div>
+
+    <div class="board-wrap" id="board">
+      <canvas id="game" aria-label="স্নেক গেম খেলার বোর্ড"></canvas>
+      <div class="overlay" id="overlay">
+        <p id="overlay-message">খেলা শুরু করতে নিচের বোতাম চাপুন</p>
+        <button id="start-button" type="button">খেলা শুরু</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="pause-button" type="button">বিরতি</button>
+      <button id="restart-button" type="button">আবার শুরু</button>
+    </div>
+
+    <div class="controls" aria-label="টাচ কন্ট্রোল">
+      <button type="button" data-direction="up" aria-label="উপরে">▲</button>
+      <button type="button" data-direction="left" aria-label="বামে">◀</button>
+      <button type="button" data-direction="down" aria-label="নিচে">▼</button>
+      <button type="button" data-direction="right" aria-label="ডানে">▶</button>
+    </div>
+    <p class="keyboard-hint">কিবোর্ডের তীরচিহ্ন দিয়েও খেলতে পারবেন</p>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const context = canvas.getContext("2d");
+      const overlay = document.querySelector("#overlay");
+      const overlayMessage = document.querySelector("#overlay-message");
+      const startButton = document.querySelector("#start-button");
+      const pauseButton = document.querySelector("#pause-button");
+      const scoreElement = document.querySelector("#score");
+      const statusElement = document.querySelector("#status");
+
+      const cells = 20;
+      const boardSize = 400;
+      const cellSize = boardSize / cells;
+      const tickLength = 125;
+      const bnDigits = new Intl.NumberFormat("bn-BD", { maximumFractionDigits: 0 });
+      const directions = {
+        up: { x: 0, y: -1 },
+        down: { x: 0, y: 1 },
+        left: { x: -1, y: 0 },
+        right: { x: 1, y: 0 }
+      };
+
+      let snake;
+      let food;
+      let direction;
+      let nextDirection;
+      let score;
+      let state = "ready";
+      let lastTick = 0;
+      let touchStart = null;
+
+      function resizeCanvas() {
+        const pixelRatio = window.devicePixelRatio || 1;
+        canvas.width = Math.round(boardSize * pixelRatio);
+        canvas.height = Math.round(boardSize * pixelRatio);
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        draw();
+      }
+
+      function placeFood() {
+        const emptyCells = [];
+        for (let y = 0; y < cells; y += 1) {
+          for (let x = 0; x < cells; x += 1) {
+            if (!snake.some((segment) => segment.x === x && segment.y === y)) {
+              emptyCells.push({ x, y });
+            }
+          }
+        }
+        food = emptyCells.length
+          ? emptyCells[Math.floor(Math.random() * emptyCells.length)]
+          : null;
+      }
+
+      function resetGame() {
+        snake = [
+          { x: 9, y: 10 },
+          { x: 8, y: 10 },
+          { x: 7, y: 10 }
+        ];
+        direction = directions.right;
+        nextDirection = direction;
+        score = 0;
+        scoreElement.textContent = bnDigits.format(score);
+        placeFood();
+        draw();
+      }
+
+      function startGame() {
+        if (state === "over") {
+          resetGame();
+        }
+        state = "playing";
+        lastTick = 0;
+        overlay.hidden = true;
+        statusElement.textContent = "খেলা চলছে";
+        pauseButton.textContent = "বিরতি";
+        requestAnimationFrame(gameLoop);
+      }
+
+      function endGame(won = false) {
+        state = "over";
+        statusElement.textContent = won ? "জিতে গেছেন!" : "খেলা শেষ";
+        overlayMessage.textContent = won ? "অভিনন্দন! বোর্ড ভরে ফেলেছেন।" : "সাপ নিজের গায়ে বা দেয়ালে ধাক্কা খেয়েছে।";
+        startButton.textContent = "আবার খেলুন";
+        overlay.hidden = false;
+      }
+
+      function setDirection(name) {
+        const requested = directions[name];
+        if (!requested || state === "over") return;
+        if (requested.x === -direction.x && requested.y === -direction.y) return;
+        nextDirection = requested;
+        if (state === "ready") startGame();
+      }
+
+      function update() {
+        direction = nextDirection;
+        const head = {
+          x: snake[0].x + direction.x,
+          y: snake[0].y + direction.y
+        };
+        const eating = food && head.x === food.x && head.y === food.y;
+        const bodyToCheck = eating ? snake : snake.slice(0, -1);
+        const hitWall = head.x < 0 || head.x >= cells || head.y < 0 || head.y >= cells;
+        const hitSelf = bodyToCheck.some((segment) => segment.x === head.x && segment.y === head.y);
+
+        if (hitWall || hitSelf) {
+          endGame();
+          return;
+        }
+
+        snake.unshift(head);
+        if (eating) {
+          score += 1;
+          scoreElement.textContent = bnDigits.format(score);
+          placeFood();
+          if (!food) {
+            draw();
+            endGame(true);
+            return;
+          }
+        } else {
+          snake.pop();
+        }
+        draw();
+      }
+
+      function draw() {
+        context.clearRect(0, 0, boardSize, boardSize);
+        context.fillStyle = "#17241a";
+        context.fillRect(0, 0, boardSize, boardSize);
+
+        context.strokeStyle = "#26372a";
+        context.lineWidth = 1;
+        for (let i = 1; i < cells; i += 1) {
+          const position = i * cellSize;
+          context.beginPath();
+          context.moveTo(position, 0);
+          context.lineTo(position, boardSize);
+          context.moveTo(0, position);
+          context.lineTo(boardSize, position);
+          context.stroke();
+        }
+
+        if (food) {
+          context.fillStyle = "#ff735e";
+          context.beginPath();
+          context.arc(
+            food.x * cellSize + cellSize / 2,
+            food.y * cellSize + cellSize / 2,
+            cellSize * 0.34,
+            0,
+            Math.PI * 2
+          );
+          context.fill();
+        }
+
+        if (snake) {
+          snake.forEach((segment, index) => {
+            const inset = 2;
+            context.fillStyle = index === 0 ? "#baf894" : "#79cf62";
+            context.beginPath();
+            context.roundRect(
+              segment.x * cellSize + inset,
+              segment.y * cellSize + inset,
+              cellSize - inset * 2,
+              cellSize - inset * 2,
+              5
+            );
+            context.fill();
+          });
+        }
+      }
+
+      function gameLoop(timestamp) {
+        if (state !== "playing") return;
+        if (!lastTick) lastTick = timestamp;
+        if (timestamp - lastTick >= tickLength) {
+          update();
+          lastTick = timestamp;
+        }
+        if (state === "playing") requestAnimationFrame(gameLoop);
+      }
+
+      function togglePause() {
+        if (state === "playing") {
+          state = "paused";
+          statusElement.textContent = "বিরতিতে";
+          pauseButton.textContent = "চালু করুন";
+          overlayMessage.textContent = "খেলা বিরতিতে আছে";
+          startButton.textContent = "খেলা চালু";
+          overlay.hidden = false;
+        } else if (state === "paused") {
+          startGame();
+        }
+      }
+
+      startButton.addEventListener("click", startGame);
+      pauseButton.addEventListener("click", togglePause);
+      document.querySelector("#restart-button").addEventListener("click", () => {
+        resetGame();
+        state = "ready";
+        statusElement.textContent = "শুরু করতে প্রস্তুত";
+        overlayMessage.textContent = "খেলা শুরু করতে নিচের বোতাম চাপুন";
+        startButton.textContent = "খেলা শুরু";
+        overlay.hidden = false;
+      });
+
+      document.querySelectorAll("[data-direction]").forEach((button) => {
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          setDirection(button.dataset.direction);
+        });
+      });
+
+      document.addEventListener("keydown", (event) => {
+        const keyDirections = {
+          ArrowUp: "up",
+          ArrowDown: "down",
+          ArrowLeft: "left",
+          ArrowRight: "right"
+        };
+        if (keyDirections[event.key]) {
+          event.preventDefault();
+          setDirection(keyDirections[event.key]);
+        } else if (event.code === "Space") {
+          event.preventDefault();
+          if (state === "ready") startGame();
+          else togglePause();
+        }
+      });
+
+      canvas.addEventListener("pointerdown", (event) => {
+        touchStart = { x: event.clientX, y: event.clientY };
+      });
+      canvas.addEventListener("pointerup", (event) => {
+        if (!touchStart) return;
+        const deltaX = event.clientX - touchStart.x;
+        const deltaY = event.clientY - touchStart.y;
+        touchStart = null;
+        if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 20) return;
+        setDirection(
+          Math.abs(deltaX) > Math.abs(deltaY)
+            ? deltaX > 0 ? "right" : "left"
+            : deltaY > 0 ? "down" : "up"
+        );
+      });
+      canvas.addEventListener("pointercancel", () => {
+        touchStart = null;
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+      resetGame();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>
